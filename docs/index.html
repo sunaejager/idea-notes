@@ -83,6 +83,40 @@ main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .item .t { font-family: var(--note-font); font-weight: 600; font-size: calc(var(--fs) * .98); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .item .m { font-size: 13px; color: var(--ink-soft); margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .item .m .cat { color: var(--moss); }
+.row { display: flex; align-items: stretch; border-bottom: 1px solid var(--line); }
+.row .item { flex: 1; min-width: 0; border-bottom: 0; }
+.row .more { flex: none; width: 44px; display: grid; place-items: center; color: var(--ink-soft); border-radius: 0; }
+.row .more:active { background: var(--moss-soft); }
+.item .pin { display: inline-block; width: 13px; height: 13px; margin-right: 5px; color: var(--moss); vertical-align: -1px; }
+.pin-divider { height: 6px; background: var(--moss-soft); }
+.chip.edit { position: sticky; right: 0; border-style: dashed; background: rgb(var(--panel)); box-shadow: -14px 0 10px -2px rgb(var(--panel)), 16px 0 0 4px rgb(var(--panel)); display: inline-flex; align-items: center; gap: 4px; }
+.pin-btn { display: inline-flex; align-items: center; gap: 4px; }
+.pin-btn .pin-i { width: 14px; height: 14px; display: inline-block; }
+.pin-btn[aria-pressed="true"] { color: var(--moss); background: var(--moss-soft); }
+.menu-card { gap: 2px; padding-top: 10px; }
+.menu-title { font-weight: 700; padding: 4px 6px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu-row { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 12px 8px; font-size: 16px; border-radius: 10px; }
+.menu-row:active { background: var(--moss-soft); }
+.menu-row[aria-checked="true"] { color: var(--moss); font-weight: 600; }
+.menu-row .pin-i { width: 16px; height: 16px; display: inline-block; color: var(--moss); }
+.menu-row.cancel { justify-content: center; color: var(--ink-soft); margin-top: 6px; border-top: 1px solid var(--line); border-radius: 0; }
+.menu-label { font-size: 13px; color: var(--ink-soft); padding: 10px 8px 2px; border-top: 1px solid var(--line); margin-top: 4px; }
+.catman { padding: 14px 12px 0; gap: 10px; }
+.catman-head { display: flex; flex-direction: column; gap: 3px; padding: 0 4px; }
+.catman-head b { font-size: 17px; }
+.catman-head span { font-size: 13px; color: var(--ink-soft); }
+.catman-list { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; min-height: 0; }
+.cat-row { display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 0; border: 1px solid var(--line); border-radius: 10px; background: rgb(var(--panel)); }
+.cat-row.drag { box-shadow: 0 8px 20px rgba(0,0,0,.2); position: relative; z-index: 2; }
+.cat-row .handle { flex: none; width: 44px; height: 44px; display: grid; place-items: center; color: var(--ink-soft); touch-action: none; cursor: grab; }
+.cat-row input { flex: 1; min-width: 0; font: inherit; font-size: 16px; color: var(--ink); background: transparent; border: 1px solid transparent; border-radius: 7px; padding: 8px; }
+.cat-row input:focus { border-color: var(--moss); background: var(--field); outline: none; }
+.cat-row .cnt { flex: none; font-size: 13px; color: var(--ink-soft); }
+.cat-row .del { flex: none; width: 40px; height: 40px; display: grid; place-items: center; color: var(--ink-soft); }
+.cat-row.confirm { border-color: var(--warn); flex-wrap: wrap; padding: 10px 12px; gap: 8px; }
+.cat-row.confirm .msg { flex: 1 1 100%; line-height: 1.5; font-size: 14px; }
+.cat-row.confirm .danger { color: #fff; background: var(--warn); }
+.add-cat { align-self: flex-start; padding: 6px 4px; }
 .empty { padding: 28px 16px; color: var(--ink-soft); line-height: 1.7; text-align: center; }
 
 /* 편집 */
@@ -162,6 +196,13 @@ select { flex: 1; font: inherit; font-size: 16px; color: var(--ink); background:
       <div class="list" id="list"></div>
     </section>
 
+    <section class="view catman" id="catView">
+      <div class="catman-head"><b>분류 편집</b><span>≡ 를 눌러 끌면 순서가 바뀌고, 이름을 눌러 고쳐요</span></div>
+      <div class="catman-list" id="catList" role="list"></div>
+      <button class="link-btn add-cat" id="btnAddCat">+ 분류 추가</button>
+      <div class="foot"><span class="state" id="catHint"></span><button class="ghost-btn" id="btnCatDone">완료</button></div>
+    </section>
+
     <section class="view editor" id="editView">
       <input class="title-input" id="title" placeholder="제목" aria-label="제목" maxlength="200">
       <div class="cats" id="cats" role="group" aria-label="분류"></div>
@@ -176,11 +217,22 @@ select { flex: 1; font: inherit; font-size: 16px; color: var(--ink); background:
       <div class="body-input" id="body" contenteditable="true" role="textbox" aria-multiline="true" aria-label="내용" data-placeholder="떠오른 것을 그대로 적어요"></div>
       <div class="foot">
         <span class="state" id="saveState"></span>
+        <button class="ghost-btn pin-btn" id="btnPin" aria-pressed="false"><span class="pin-i" aria-hidden="true"></span><span class="lbl">고정</span></button>
         <button class="ghost-btn" id="btnDelete">삭제</button>
         <button class="ghost-btn" id="btnBack">목록</button>
       </div>
     </section>
   </main>
+</div>
+
+<div class="sheet" id="menuSheet" role="dialog" aria-modal="true" aria-label="메모 메뉴">
+  <div class="sheet-card menu-card">
+    <div class="menu-title" id="menuTitle"></div>
+    <button class="menu-row" id="menuPin"></button>
+    <div class="menu-label">분류 옮기기</div>
+    <div id="menuCats"></div>
+    <button class="menu-row cancel" id="menuClose">닫기</button>
+  </div>
 </div>
 
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="설정">
