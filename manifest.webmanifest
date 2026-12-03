@@ -1,0 +1,16 @@
+{
+  "name": "아이디어 노트",
+  "short_name": "아이디어 노트",
+  "description": "떠오른 소설 아이디어를 분류별로 적어 두는 메모장",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#eceee9",
+  "theme_color": "#2c3831",
+  "lang": "ko",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
