@@ -83,10 +83,24 @@ main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .item .t { font-family: var(--note-font); font-weight: 600; font-size: calc(var(--fs) * .98); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .item .m { font-size: 13px; color: var(--ink-soft); margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .item .m .cat { color: var(--moss); }
-.row { display: flex; align-items: stretch; border-bottom: 1px solid var(--line); }
-.row .item { flex: 1; min-width: 0; border-bottom: 0; }
-.row .more { flex: none; width: 44px; display: grid; place-items: center; color: var(--ink-soft); border-radius: 0; }
-.row .more:active { background: var(--moss-soft); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+.seg button { padding: 7px 16px; font-size: 15px; color: var(--ink-soft); border-radius: 0; }
+.seg button[aria-pressed="true"] { background: var(--moss-soft); color: var(--moss); font-weight: 600; }
+/* 분류 목록을 옆에 두기 */
+#listView.side.active { display: grid; grid-template-columns: 112px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+#listView.side .search { grid-column: 2; grid-row: 1; }
+#listView.side .list { grid-column: 2; grid-row: 2; }
+#listView.side .filters { grid-column: 1; grid-row: 1 / span 2; flex-direction: column; overflow-x: hidden; overflow-y: auto; border-right: 1px solid var(--line); scrollbar-width: thin; padding: 8px 6px calc(12px + env(safe-area-inset-bottom)); gap: 4px; }
+#listView.side .filters > * { width: 100%; justify-content: space-between; text-align: left; border-radius: 8px; white-space: normal; word-break: break-all; display: flex; align-items: center; gap: 4px; }
+#listView.side .filters > [aria-pressed="true"] { font-weight: 600; }
+#listView.side .filters .n { flex: none; }
+#listView.side .filters .edit { position: sticky; top: auto; bottom: 0; right: auto; margin-top: auto; justify-content: center; box-shadow: 0 -10px 8px -2px rgb(var(--panel)), 0 8px 0 4px rgb(var(--panel)); }
+#listView.side .filters .chip { padding: 8px 10px; font-size: 14px; }
+#listView.side .search { margin-left: 10px; }
+.nrow { display: flex; align-items: stretch; border-bottom: 1px solid var(--line); }
+.nrow .item { flex: 1; min-width: 0; border-bottom: 0; }
+.nrow .more { flex: none; width: 44px; display: grid; place-items: center; color: var(--ink-soft); border-radius: 0; }
+.nrow .more:active { background: var(--moss-soft); }
 .item .pin { display: inline-block; width: 13px; height: 13px; margin-right: 5px; color: var(--moss); vertical-align: -1px; }
 .pin-divider { height: 6px; background: var(--moss-soft); }
 .chip.edit { position: sticky; right: 0; border-style: dashed; background: rgb(var(--panel)); box-shadow: -14px 0 10px -2px rgb(var(--panel)), 16px 0 0 4px rgb(var(--panel)); display: inline-flex; align-items: center; gap: 4px; }
@@ -241,6 +255,7 @@ select { flex: 1; font: inherit; font-size: 16px; color: var(--ink); background:
     <div class="acct" id="acct"></div>
     <div class="row"><label for="fontSel">글꼴</label>
       <select id="fontSel"><option value="gothic">고딕</option><option value="myeongjo">명조</option></select></div>
+    <div class="row"><label>분류 목록</label><div class="seg" id="catPos" role="group" aria-label="분류 목록 위치"><button data-v="top" aria-pressed="true">위에</button><button data-v="side" aria-pressed="false">옆에</button></div></div>
     <div class="row"><label for="fontSize">글자 크기</label><input type="range" id="fontSize" min="14" max="26" step="1" value="17"><output id="fontSizeOut">17</output></div>
     <div class="row"><label>배경 색상</label><div class="swatches" id="swatches" role="radiogroup" aria-label="배경 색상"></div></div>
     <div class="row" style="gap:18px; flex-wrap:wrap">

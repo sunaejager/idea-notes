@@ -1,6 +1,6 @@
 // 앱 화면을 폰에 저장해 두고, 인터넷이 끊겨도 열리게 해요.
 // 새 버전을 올리면 다음에 열 때 자동으로 바뀌어요 (먼저 인터넷에서 받아 보고, 안 되면 저장본 사용).
-const CACHE = "ideanotes-web-v2";
+const CACHE = "ideanotes-web-v4";
 const SHELL = ["./", "index.html", "app.js", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });

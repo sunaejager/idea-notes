@@ -275,6 +275,12 @@
   document.addEventListener("selectionchange", updateFmt);
 
   // ---------- 목록 ----------
+  function applyCatPos(v) {
+    $("listView").classList.toggle("side", v === "side");
+    for (const b of $("catPos").children) b.setAttribute("aria-pressed", String(b.dataset.v === v));
+  }
+  applyCatPos(ls.get("catPos", "top"));
+  for (const b of $("catPos").children) b.addEventListener("click", () => { ls.set("catPos", b.dataset.v); applyCatPos(b.dataset.v); });
   let filter = ls.get("filter", ALL);
   if (filter !== ALL && !catById(filter)) filter = ALL;
   function fmtDate(t) {
@@ -316,7 +322,7 @@
     for (const n of shown) {
       if (prevPinned === true && !n.pinned) { const d = document.createElement("div"); d.className = "pin-divider"; list.appendChild(d); }
       prevPinned = !!n.pinned;
-      const row = document.createElement("div"); row.className = "row";
+      const row = document.createElement("div"); row.className = "nrow";
       const b = document.createElement("button"); b.className = "item";
       const t = document.createElement("div"); t.className = "t";
       if (n.pinned) { const p = document.createElement("span"); p.className = "pin"; p.innerHTML = PIN_SVG; p.setAttribute("aria-label", "고정됨"); t.appendChild(p); }
@@ -451,10 +457,11 @@
   // ---------- 분류 편집 ----------
   let catDraft = null, catDragging = false;
   function openCatMan() { catDraft = null; show("catView"); renderCatMan(); $("catHint").textContent = ""; }
+  // 편집 중인 목록(catDraft)의 객체는 바꿔치기하지 않고 그대로 고쳐요. 입력칸들이 이 객체에 연결돼 있어요.
   function commitCats() {
-    const clean = catDraft.map((c) => ({ id: c.id, name: (c.name || "").trim().slice(0, 20) || "이름 없음" }));
+    for (const c of catDraft) c.name = (c.name || "").trim().slice(0, 20) || "이름 없음";
+    const clean = catDraft.map((c) => ({ id: c.id, name: c.name }));
     if (JSON.stringify(clean) !== JSON.stringify(catList())) { catsDoc = { list: clean, updated: Date.now() }; saveLocal(); syncSoon(1200); renderCatChips(); }
-    catDraft = clean.map((c) => ({ ...c }));
   }
   function renderCatMan() {
     if (!catDraft) catDraft = catList().map((c) => ({ ...c }));
@@ -465,8 +472,12 @@
       h.innerHTML = '<svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M3 5h10M3 8h10M3 11h10"/></svg>';
       const inp = document.createElement("input"); inp.value = c.name; inp.maxLength = 20; inp.setAttribute("aria-label", "분류 이름"); inp.enterKeyHint = "done";
       inp.addEventListener("input", () => { c.name = inp.value; });
-      inp.addEventListener("change", commitCats);
-      inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); inp.blur(); } });
+      inp.addEventListener("change", () => { commitCats(); if (!inp.value.trim()) inp.value = c.name; });
+      inp.addEventListener("keydown", (e) => {
+        // 한글 조합 중 Enter(맥 크롬 등)는 입력기가 글자를 마무리하게 두고, 여기서는 무시해요. 안 그러면 끝 글자가 두 번 들어가요.
+        if (e.isComposing || e.keyCode === 229) return;
+        if (e.key === "Enter") { e.preventDefault(); inp.blur(); }
+      });
       const count = notes.filter((n) => noteCat(n) === c.id).length;
       const cnt = document.createElement("span"); cnt.className = "cnt"; cnt.textContent = count + "개";
       const del = document.createElement("button"); del.className = "del"; del.setAttribute("aria-label", c.name + " 분류 삭제");
