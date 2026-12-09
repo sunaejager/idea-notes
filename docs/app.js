@@ -83,6 +83,7 @@
 
   // ---------- 화면 전환 ----------
   function show(v) {
+    if (v !== "listView" && typeof selMode !== "undefined" && selMode) { selMode = false; selected.clear(); }
     for (const id of ["loginView", "listView", "editView", "catView"]) $(id).classList.toggle("active", id === v);
     $("btnNew").hidden = v === "loginView";
     $("btnSettings").hidden = v === "loginView";
@@ -226,7 +227,7 @@
         let el = null;
         if (tag === "B" || tag === "STRONG") el = document.createElement("b");
         else if (tag === "U") el = document.createElement("u");
-        else if (tag === "DIV" || tag === "P") el = document.createElement("div");
+        else if (tag === "DIV" || tag === "P") { el = document.createElement("div"); const td = ch.getAttribute("data-todo"); if (td === "0" || td === "1") el.setAttribute("data-todo", td); }
         else if (tag === "SPAN" || tag === "FONT") el = document.createElement("span");
         if (el) {
           const color = ch.style.color || (tag === "FONT" ? ch.getAttribute("color") : "");
@@ -245,6 +246,7 @@
   function htmlToText(html) {
     const d = document.createElement("div"); d.innerHTML = html;
     d.querySelectorAll("br").forEach((b) => b.replaceWith("\n"));
+    d.querySelectorAll("div[data-todo]").forEach((x) => x.prepend(x.getAttribute("data-todo") === "1" ? "☑ " : "☐ "));
     d.querySelectorAll("div").forEach((x) => x.prepend("\n"));
     return d.textContent.replace(/^\n/, "").replace(/\s+$/, "");
   }
@@ -266,13 +268,16 @@
   $("fmt").addEventListener("pointerdown", (e) => { if (e.target.closest("button")) e.preventDefault(); });
   $("fmt").addEventListener("mousedown", (e) => { if (e.target.closest("button")) e.preventDefault(); });
   $("fmt").querySelectorAll("[data-cmd]").forEach((b) => b.addEventListener("click", () => {
-    if (b.dataset.cmd === "clear") { exec("removeFormat"); exec("hiliteColor", "transparent", true); } else exec(b.dataset.cmd);
+    if (b.dataset.cmd === "clear") { exec("removeFormat"); exec("hiliteColor", "transparent", true); }
+    else if (b.dataset.cmd === "todo") { window.IdeaTodo.toggle(bodyEl); edited(); }
+    else exec(b.dataset.cmd);
   }));
   function updateFmt() {
     if (document.activeElement !== bodyEl) return;
     for (const b of $("fmt").querySelectorAll("[data-cmd=bold],[data-cmd=underline]")) { let on = false; try { on = document.queryCommandState(b.dataset.cmd); } catch {} b.setAttribute("aria-pressed", String(on)); }
   }
   document.addEventListener("selectionchange", updateFmt);
+  window.IdeaTodo.attach(bodyEl, () => edited());
 
   // ---------- 목록 ----------
   function applyCatPos(v) {
@@ -295,6 +300,52 @@
       return (b.updated || 0) - (a.updated || 0);
     });
   }
+  // ---------- 여러 메모 선택 ----------
+  let selMode = false, shownIds = [], suppressClick = false;
+  const selected = new Set();
+  function toast(t) { const el = $("toast"); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { el.hidden = true; }, 2600); }
+  function enterSelect(firstId) { selMode = true; selected.clear(); if (firstId) selected.add(firstId); if (navigator.vibrate) try { navigator.vibrate(12); } catch {} renderList(); }
+  function exitSelect() { selMode = false; selected.clear(); disarmSelDel(); renderList(); }
+  function toggleSel(id) { if (selected.has(id)) selected.delete(id); else selected.add(id); disarmSelDel(); renderList(); }
+  function disarmSelDel() { $("selDel").classList.remove("armed"); $("selDel").textContent = "삭제"; }
+  function updateSelBar() {
+    $("listView").classList.toggle("selecting", selMode);
+    $("selBar").hidden = !selMode;
+    $("btnSelect").setAttribute("aria-pressed", String(selMode)); $("btnSelect").textContent = selMode ? "끝" : "선택";
+    if (!selMode) return;
+    for (const id of [...selected]) if (!notes.some((n) => n.id === id)) selected.delete(id);
+    const k = selected.size; $("selCount").textContent = k + "개 선택";
+    const inView = shownIds.filter((id) => selected.has(id)).length;
+    $("selAll").setAttribute("aria-pressed", inView && inView === shownIds.length ? "true" : inView ? "mixed" : "false");
+    ["selMove", "selPin", "selDel"].forEach((x) => { $(x).disabled = k === 0; });
+    const allPinned = k && [...selected].every((id) => (notes.find((n) => n.id === id) || {}).pinned);
+    $("selPin").textContent = allPinned ? "고정 풀기" : "고정";
+  }
+  function patchMany(ids, fn) {
+    const now = Date.now(); let k = 0;
+    notes = notes.map((n) => (ids.has(n.id) ? (k++, { ...n, ...fn(n), updated: now }) : n));
+    saveLocal(); syncSoon(); return k;
+  }
+  $("btnSelect").addEventListener("click", () => (selMode ? exitSelect() : enterSelect()));
+  $("selCancel").addEventListener("click", exitSelect);
+  $("selAll").addEventListener("click", () => {
+    const all = shownIds.length && shownIds.every((id) => selected.has(id));
+    shownIds.forEach((id) => (all ? selected.delete(id) : selected.add(id))); disarmSelDel(); renderList();
+  });
+  $("selPin").addEventListener("click", () => {
+    const allPinned = [...selected].every((id) => (notes.find((n) => n.id === id) || {}).pinned); const now = Date.now(); const k = selected.size;
+    patchMany(new Set(selected), () => (allPinned ? { pinned: false, pinnedAt: 0 } : { pinned: true, pinnedAt: now }));
+    exitSelect(); toast("메모 " + k + "개를 " + (allPinned ? "고정 해제했어요" : "맨 위에 고정했어요"));
+  });
+  $("selDel").addEventListener("click", () => {
+    const btn = $("selDel");
+    if (!btn.classList.contains("armed")) { btn.classList.add("armed"); btn.textContent = selected.size + "개 삭제? 한 번 더"; setTimeout(disarmSelDel, 3500); return; }
+    const now = Date.now(); const k = selected.size;
+    notes = notes.filter((n) => !selected.has(n.id)); selected.forEach((id) => { tombs[id] = now; });
+    saveLocal(); syncSoon(800); exitSelect(); toast("메모 " + k + "개를 삭제했어요");
+  });
+  $("selMove").addEventListener("click", () => openBulkMove());
+
   function renderList() {
     if (filter !== ALL && !catById(filter)) filter = ALL;
     const fb = $("filters"); fb.replaceChildren();
@@ -302,13 +353,13 @@
       const count = c.id === ALL ? notes.length : notes.filter((n) => noteCat(n) === c.id).length;
       const b = document.createElement("button"); b.className = "chip"; b.setAttribute("aria-pressed", String(c.id === filter));
       b.append(c.name); const s = document.createElement("span"); s.className = "n"; s.textContent = count; b.append(s);
-      b.addEventListener("click", () => { filter = c.id; ls.set("filter", c.id); renderList(); });
+      b.addEventListener("click", () => { filter = c.id; ls.set("filter", c.id); if (selMode) { selected.clear(); disarmSelDel(); } renderList(); });
       fb.appendChild(b);
     }
     const ed = document.createElement("button"); ed.className = "chip edit"; ed.setAttribute("aria-label", "분류 편집");
     ed.innerHTML = '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" d="M2.5 13.5l.6-2.9 7.6-7.6a1.4 1.4 0 0 1 2 0l.3.3a1.4 1.4 0 0 1 0 2l-7.6 7.6z"/></svg>';
     ed.append("편집"); ed.addEventListener("click", openCatMan); fb.appendChild(ed);
-    const list = $("list"); list.replaceChildren();
+    const list = $("list"); list.replaceChildren(); shownIds = [];
     const q = $("search").value.trim().toLowerCase();
     const shown = sortNotes(notes)
       .filter((n) => filter === ALL || noteCat(n) === filter)
@@ -316,8 +367,9 @@
     if (!shown.length) {
       const e = document.createElement("div"); e.className = "empty";
       e.textContent = !notes.length ? "아직 메모가 없어요. 위의 + 를 눌러 첫 아이디어를 적어 보세요." : q ? "찾는 메모가 없어요." : "‘" + catName(filter) + "’ 메모가 아직 없어요.";
-      list.appendChild(e); return;
+      list.appendChild(e); updateSelBar(); return;
     }
+    shownIds = shown.map((n) => n.id);
     let prevPinned = null;
     for (const n of shown) {
       if (prevPinned === true && !n.pinned) { const d = document.createElement("div"); d.className = "pin-divider"; list.appendChild(d); }
@@ -330,13 +382,31 @@
       const m = document.createElement("div"); m.className = "m";
       const c = document.createElement("span"); c.className = "cat"; c.textContent = catName(noteCat(n));
       const pv = (n.body || "").replace(/\s+/g, " ").slice(0, 50);
-      m.append(c, "  " + fmtDate(n.updated) + (pv ? "  ·  " + pv : ""));
-      b.append(t, m); b.addEventListener("click", () => openNote(n.id));
+      m.append(c);
+      const st = window.IdeaTodo.stats(n.html);
+      if (st) { const tb = document.createElement("span"); tb.className = "todo-badge"; tb.textContent = "☑ " + st.done + "/" + st.total; m.append(tb); }
+      m.append("  " + fmtDate(n.updated) + (pv ? "  ·  " + pv : ""));
+      b.append(t, m);
+      b.addEventListener("click", () => { if (suppressClick) { suppressClick = false; return; } if (selMode) toggleSel(n.id); else openNote(n.id); });
+      // 길게 누르면 선택 시작
+      let lp = null, sx = 0, sy = 0;
+      const cancelLp = () => { clearTimeout(lp); lp = null; };
+      b.addEventListener("pointerdown", (e) => { if (selMode || e.button > 0) return; sx = e.clientX; sy = e.clientY; lp = setTimeout(() => { lp = null; suppressClick = true; document.addEventListener("pointerup", () => setTimeout(() => { suppressClick = false; }, 60), { once: true, capture: true }); enterSelect(n.id); }, 480); });
+      b.addEventListener("pointermove", (e) => { if (lp && Math.hypot(e.clientX - sx, e.clientY - sy) > 10) cancelLp(); });
+      b.addEventListener("pointerup", cancelLp); b.addEventListener("pointercancel", cancelLp); b.addEventListener("pointerleave", cancelLp);
+      b.addEventListener("contextmenu", (e) => e.preventDefault());
+      if (selMode) {
+        const ck = document.createElement("span"); ck.className = "chk"; ck.innerHTML = '<span class="box" aria-hidden="true"></span>';
+        ck.addEventListener("click", () => toggleSel(n.id)); row.appendChild(ck);
+        if (selected.has(n.id)) row.classList.add("picked");
+        b.setAttribute("aria-pressed", String(selected.has(n.id)));
+      }
       const more = document.createElement("button"); more.className = "more"; more.setAttribute("aria-label", "고정·분류 옮기기");
       more.innerHTML = '<svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><circle cx="3.5" cy="8" r="1.4" fill="currentColor"/><circle cx="8" cy="8" r="1.4" fill="currentColor"/><circle cx="12.5" cy="8" r="1.4" fill="currentColor"/></svg>';
       more.addEventListener("click", () => openNoteMenu(n.id));
       row.append(b, more); list.appendChild(row);
     }
+    updateSelBar();
   }
   $("search").addEventListener("input", renderList);
 
@@ -434,10 +504,26 @@
     togglePin(current.id);
   });
   function closeNoteMenu() { $("menuSheet").classList.remove("open"); }
+  function openBulkMove() {
+    if (!selected.size) return;
+    $("menuTitle").textContent = selected.size + "개 메모를 어디로 옮길까요?";
+    $("menuPin").hidden = true;
+    const box = $("menuCats"); box.replaceChildren();
+    for (const c of catList()) {
+      const b = document.createElement("button"); b.className = "menu-row"; b.textContent = c.name;
+      b.onclick = () => {
+        closeNoteMenu(); const ids = new Set(selected); const k = ids.size;
+        patchMany(new Set([...ids].filter((id) => noteCat(notes.find((n) => n.id === id) || {}) !== c.id)), () => ({ cat: c.id }));
+        exitSelect(); toast("메모 " + k + "개를 " + c.name + "(으)로 옮겼어요");
+      };
+      box.appendChild(b);
+    }
+    $("menuSheet").classList.add("open");
+  }
   function openNoteMenu(id) {
     const n = notes.find((v) => v.id === id); if (!n) return;
     $("menuTitle").textContent = n.title || "제목 없음";
-    const pin = $("menuPin"); pin.replaceChildren();
+    const pin = $("menuPin"); pin.replaceChildren(); pin.hidden = false;
     const pi = document.createElement("span"); pi.className = "pin-i"; pi.innerHTML = PIN_SVG;
     pin.append(pi, n.pinned ? "고정 풀기" : "이 분류 맨 위에 고정");
     pin.onclick = () => { closeNoteMenu(); togglePin(id); };
