@@ -227,7 +227,15 @@
         let el = null;
         if (tag === "B" || tag === "STRONG") el = document.createElement("b");
         else if (tag === "U") el = document.createElement("u");
-        else if (tag === "DIV" || tag === "P") { el = document.createElement("div"); const td = ch.getAttribute("data-todo"); if (td === "0" || td === "1") el.setAttribute("data-todo", td); }
+        else if (tag === "DIV" || tag === "P") {
+          el = document.createElement("div");
+          const td = ch.getAttribute("data-todo"); if (td === "0" || td === "1") el.setAttribute("data-todo", td);
+          const tg = ch.getAttribute("data-toggle"); if (tg === "0" || tg === "1") el.setAttribute("data-toggle", tg);
+          const tp = ch.getAttribute("data-tg"); if (tp === "h" || tp === "b") el.setAttribute("data-tg", tp);
+        }
+        else if (tag === "UL" || tag === "OL") el = document.createElement("ul");
+        else if (tag === "LI") el = document.createElement("li");
+        else if (tag === "HR") { parent.appendChild(document.createElement("hr")); continue; }
         else if (tag === "SPAN" || tag === "FONT") el = document.createElement("span");
         if (el) {
           const color = ch.style.color || (tag === "FONT" ? ch.getAttribute("color") : "");
@@ -247,7 +255,8 @@
     const d = document.createElement("div"); d.innerHTML = html;
     d.querySelectorAll("br").forEach((b) => b.replaceWith("\n"));
     d.querySelectorAll("div[data-todo]").forEach((x) => x.prepend(x.getAttribute("data-todo") === "1" ? "☑ " : "☐ "));
-    d.querySelectorAll("div").forEach((x) => x.prepend("\n"));
+    window.IdeaBlocks.textMarks(d);
+    d.querySelectorAll("div").forEach((x) => { if (!window.IdeaBlocks.isShell(x)) x.prepend("\n"); });
     return d.textContent.replace(/^\n/, "").replace(/\s+$/, "");
   }
   const noteHtml = (n) => (n.html ? sanitize(n.html) : textToHtml(n.body));
@@ -270,6 +279,9 @@
   $("fmt").querySelectorAll("[data-cmd]").forEach((b) => b.addEventListener("click", () => {
     if (b.dataset.cmd === "clear") { exec("removeFormat"); exec("hiliteColor", "transparent", true); }
     else if (b.dataset.cmd === "todo") { window.IdeaTodo.toggle(bodyEl); edited(); }
+    else if (b.dataset.cmd === "ul") { window.IdeaBlocks.bullet(bodyEl); edited(); }
+    else if (b.dataset.cmd === "hr") { window.IdeaBlocks.divider(bodyEl); edited(); }
+    else if (b.dataset.cmd === "toggle") { window.IdeaBlocks.toggle(bodyEl); edited(); }
     else exec(b.dataset.cmd);
   }));
   function updateFmt() {
@@ -278,6 +290,12 @@
   }
   document.addEventListener("selectionchange", updateFmt);
   window.IdeaTodo.attach(bodyEl, () => edited());
+  window.IdeaBlocks.attach(bodyEl, () => edited());
+  const smartQ = $("smartQ");
+  smartQ.checked = ls.get("smartQuotes", true);
+  smartQ.addEventListener("change", () => ls.set("smartQuotes", smartQ.checked));
+  window.IdeaBlocks.typing(bodyEl, { smart: () => smartQ.checked, shortcuts: true, onChange: () => edited() });
+  window.IdeaBlocks.typing($("title"), { smart: () => smartQ.checked });
 
   // ---------- 목록 ----------
   function applyCatPos(v) {

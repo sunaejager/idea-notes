@@ -4,13 +4,15 @@
   "use strict";
   const isTodo = (el) => !!(el && el.nodeType === 1 && el.tagName === "DIV" && el.hasAttribute("data-todo"));
 
-  // root 바로 아래에 있는 줄(블록)을 찾아요.
+  // 줄(블록)을 담는 곳: 본문 맨 바깥, 또는 토글 안쪽 내용
+  const isLineBox = (root, el) => el === root || !!(el && el.nodeType === 1 && el.getAttribute("data-tg") === "b" && root.contains(el));
+  // 커서가 있는 줄(블록)을 찾아요.
   function blockOf(root, node) {
-    if (!node) return null;
-    if (node === root) return null;
-    while (node && node.parentNode !== root) node = node.parentNode;
-    return node && node.parentNode === root ? node : null;
+    if (!node || node === root || !root.contains(node)) return null;
+    while (node && !isLineBox(root, node.parentNode)) node = node.parentNode;
+    return node && node.parentNode ? node : null;
   }
+  const isPlainLine = (b) => !!(b && b.nodeType === 1 && b.tagName === "DIV" && !b.hasAttribute("data-toggle") && !b.hasAttribute("data-tg"));
   function placeCaret(el, atStart) {
     const r = document.createRange(); r.selectNodeContents(el); r.collapse(!!atStart);
     const s = getSelection(); s.removeAllRanges(); s.addRange(r);
@@ -65,11 +67,17 @@
         if (!b && r.startContainer === root) b = root.childNodes[Math.min(r.startOffset, root.childNodes.length - 1)];
         if (b) blocks = [b];
       } else {
-        blocks = [...root.children].filter((b) => r.intersectsNode(b));
+        blocks = [...root.querySelectorAll(":scope > div, [data-tg=\"b\"] > div")].filter((b) => r.intersectsNode(b) && isPlainLine(b));
       }
     }
-    if (!blocks.length) { blocks = [root.lastElementChild]; placeCaret(root.lastElementChild, false); }
-    blocks = blocks.filter((b) => b && b.nodeType === 1 && b.tagName === "DIV");
+    const had = blocks.length;
+    blocks = blocks.filter(isPlainLine);
+    if (had && !blocks.length) return; // 토글 제목·구분선 같은 줄은 그대로
+    if (!blocks.length) {
+      let last = root.lastElementChild;
+      if (!isPlainLine(last)) { last = document.createElement("div"); last.appendChild(document.createElement("br")); root.appendChild(last); }
+      blocks = [last]; placeCaret(last, false);
+    }
     const allTodo = blocks.length && blocks.every(isTodo);
     blocks.forEach((b) => { if (allTodo) b.removeAttribute("data-todo"); else if (!isTodo(b)) b.setAttribute("data-todo", "0"); });
   }
@@ -140,5 +148,5 @@
     return { done: (html.match(/data-todo="1"/g) || []).length, total };
   }
 
-  window.IdeaTodo = { toggle, attach, stats, isTodo };
+  window.IdeaTodo = { toggle, attach, stats, isTodo, blockOf, wrapLooseLines, placeCaret };
 })();
