@@ -181,6 +181,8 @@ main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .body-input u { text-underline-offset: 3px; }
 .body-input ul { margin: 0; padding-left: 24px; }
 .body-input li::marker { color: var(--ink-soft); }
+.body-input ul ul { list-style-type: circle; }
+.body-input ul ul ul { list-style-type: square; }
 .body-input hr { border: 0; border-top: 1.5px solid var(--line); margin: 12px 2px; }
 .body-input [data-tg="h"] { position: relative; padding-left: 26px; }
 .body-input [data-tg="h"]::before { content: ""; position: absolute; left: 6px; top: calc(0.875em - 6px); border-left: 9px solid var(--ink-soft); border-top: 6px solid transparent; border-bottom: 6px solid transparent; transition: transform .15s; }
@@ -279,6 +281,8 @@ select { flex: 1; font: inherit; font-size: 16px; color: var(--ink); background:
         <button class="fmt-btn" data-cmd="underline" aria-label="밑줄" aria-pressed="false"><u>U</u></button>
         <button class="fmt-btn" data-cmd="todo" aria-label="체크리스트"><svg viewBox="0 0 16 16" width="17" height="17" aria-hidden="true"><rect x="1.5" y="2" width="5" height="5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M2.7 4.5l1.1 1.1 1.8-2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><rect x="1.5" y="9" width="5" height="5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M9 4.5h5.5M9 11.5h5.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button>
         <button class="fmt-btn" data-cmd="ul" aria-label="글머리 목록"><svg viewBox="0 0 16 16" width="17" height="17" aria-hidden="true"><circle cx="3" cy="4" r="1.4" fill="currentColor"/><circle cx="3" cy="8" r="1.4" fill="currentColor"/><circle cx="3" cy="12" r="1.4" fill="currentColor"/><path d="M6.5 4h7.5M6.5 8h7.5M6.5 12h7.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button>
+        <button class="fmt-btn" data-cmd="outdent" aria-label="목록 밖으로"><svg viewBox="0 0 16 16" width="17" height="17" aria-hidden="true"><path d="M5 5L2 8l3 3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.5 4h6.5M7.5 8h6.5M7.5 12h6.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button>
+        <button class="fmt-btn" data-cmd="indent" aria-label="목록 안으로"><svg viewBox="0 0 16 16" width="17" height="17" aria-hidden="true"><path d="M2 5l3 3-3 3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.5 4h6.5M7.5 8h6.5M7.5 12h6.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button>
         <button class="fmt-btn" data-cmd="hr" aria-label="구분선"><svg viewBox="0 0 16 16" width="17" height="17" aria-hidden="true"><path d="M1.5 8h13" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M4 3.5h8M4 12.5h8" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" opacity=".45"/></svg></button>
         <button class="fmt-btn" data-cmd="toggle" aria-label="토글"><svg viewBox="0 0 16 16" width="17" height="17" aria-hidden="true"><path d="M2 2.5l4 3-4 3z" fill="currentColor"/><path d="M8 5.5h6.5M5 11.5h9.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button>
         <span class="sep"></span><span id="fmtColors" style="display:flex;align-items:center"></span>

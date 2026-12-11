@@ -68,14 +68,47 @@
   }
 
   // ---------- 글머리 목록 ----------
+  const subList = (li) => [...li.children].find((c) => c.tagName === "UL" || c.tagName === "OL") || null;
+  // 한 단계 안으로 (앞 항목의 하위 목록으로)
+  function indentLi(root, li) {
+    const prev = li.previousElementSibling;
+    if (!prev || prev.tagName !== "LI") return false;
+    const sv = saveSel(root);
+    let sub = subList(prev);
+    if (!sub) { sub = document.createElement("ul"); prev.appendChild(sub); }
+    sub.appendChild(li);
+    // 내 하위 항목들은 같은 단계로 펼쳐 둬요
+    const mine = subList(li);
+    if (mine) { while (mine.firstChild) sub.appendChild(mine.firstChild); mine.remove(); }
+    if (!restoreSel(root, sv)) placeCaret(li, false);
+    return true;
+  }
+  // 한 단계 밖으로. 맨 바깥 항목이면 일반 줄로 돼요.
+  function outdentLi(root, li) {
+    const ul = li.parentNode, parentLi = ul.parentNode;
+    if (!parentLi || parentLi.tagName !== "LI") { const d = liToDiv(li); placeCaret(d, true); return d; }
+    const sv = saveSel(root);
+    const after = []; for (let n = li.nextElementSibling; n; n = n.nextElementSibling) after.push(n);
+    if (after.length) {
+      let mine = subList(li); if (!mine) { mine = document.createElement("ul"); li.appendChild(mine); }
+      after.forEach((a) => mine.appendChild(a));
+    }
+    parentLi.after(li);
+    if (!ul.children.length) ul.remove();
+    if (!restoreSel(root, sv)) placeCaret(li, true);
+    return li;
+  }
   function liToDiv(li) {
     const ul = li.parentNode;
     const d = document.createElement("div");
+    const nested = subList(li); if (nested) nested.remove();
     while (li.firstChild) d.appendChild(li.firstChild);
     if (!d.firstChild) d.appendChild(document.createElement("br"));
     const after = []; for (let n = li.nextElementSibling; n; n = n.nextElementSibling) after.push(n);
     ul.after(d);
-    if (after.length) { const u2 = document.createElement("ul"); after.forEach((a) => u2.appendChild(a)); d.after(u2); }
+    let tail = d;
+    if (nested) { d.after(nested); tail = nested; }
+    if (after.length) { const u2 = document.createElement("ul"); after.forEach((a) => u2.appendChild(a)); tail.after(u2); }
     li.remove(); if (!ul.children.length) ul.remove();
     return d;
   }
@@ -234,10 +267,16 @@
         }
       }
       const li = upTo(root, s.anchorNode, (n) => n.tagName === "LI");
+      // Tab → 안으로, Shift+Tab → 밖으로
+      if (li && e.key === "Tab" && !(e.ctrlKey || e.metaKey || e.altKey)) {
+        e.preventDefault();
+        if (e.shiftKey) outdentLi(root, li); else indentLi(root, li);
+        onChange(); return;
+      }
       if (li && s.isCollapsed) {
-        // 빈 항목에서 Enter, 또는 항목 맨 앞에서 지우기 → 일반 줄로
+        // 빈 항목에서 Enter, 또는 항목 맨 앞에서 지우기 → 한 단계 밖으로 (맨 바깥이면 일반 줄로)
         if ((e.key === "Enter" && !e.shiftKey && !(e.ctrlKey || e.metaKey) && blank(li)) || (e.key === "Backspace" && atStartOf(li))) {
-          e.preventDefault(); const atEnd = e.key === "Backspace"; const d = liToDiv(li); placeCaret(d, true); if (atEnd) placeCaret(d, true); onChange();
+          e.preventDefault(); outdentLi(root, li); onChange();
         }
         return;
       }
@@ -328,6 +367,15 @@
         const lt = lineTextBefore(el);
         if (lt && lt.line && lt.line.tagName === "DIV" && !isTg(lt.line, "h") && !lt.line.closest("li")) {
           const t = lt.text;
+          const nest = ch === " " && /^[\s\u00a0]+[-*•]$/.test(t) ? lt.line.previousElementSibling : null;
+          if (nest && nest.tagName === "UL" && nest.lastElementChild) {
+            e.preventDefault(); clearLineStart(lt.line);
+            const line = lt.line; const it = document.createElement("li");
+            while (line.firstChild) it.appendChild(line.firstChild);
+            if (!it.firstChild) it.appendChild(document.createElement("br"));
+            nest.appendChild(it); line.remove(); indentLi(el, it); placeCaret(it, true);
+            opts.onChange && opts.onChange(); return;
+          }
           if (ch === " " && (t === "-" || t === "*" || t === "•")) {
             e.preventDefault(); clearLineStart(lt.line);
             bullet(el); opts.onChange && opts.onChange(); return;
@@ -357,12 +405,21 @@
   // 목록·검색용 글자 버전에 단락 표시를 붙여요 (d: 본문 HTML을 담은 div)
   function textMarks(d) {
     d.querySelectorAll("hr").forEach((x) => x.replaceWith("\n———"));
-    d.querySelectorAll("li").forEach((x) => x.prepend("\n• "));
+    d.querySelectorAll("li").forEach((x) => {
+      let depth = 0; for (let p = x.parentNode; p && p !== d; p = p.parentNode) if (p.tagName === "LI") depth++;
+      x.prepend("\n" + "   ".repeat(depth) + (depth % 3 === 0 ? "• " : depth % 3 === 1 ? "◦ " : "▪ "));
+    });
     d.querySelectorAll('[data-tg="h"]').forEach((x) => x.prepend("▸ "));
     d.querySelectorAll('[data-tg="b"] > *').forEach((x) => x.prepend("   "));
   }
   // 줄바꿈을 붙이면 안 되는 껍데기 div
   const isShell = (x) => x.hasAttribute("data-toggle") || x.getAttribute("data-tg") === "b";
 
-  window.IdeaBlocks = { normalize, bullet, divider, toggle: makeToggle, attach, typing, textMarks, isShell };
+  function shift(root, out) {
+    const s = getSelection(); if (!s.rangeCount || !root.contains(s.anchorNode)) return false;
+    const li = upTo(root, s.anchorNode, (n) => n.tagName === "LI"); if (!li) return false;
+    if (out) outdentLi(root, li); else indentLi(root, li);
+    return true;
+  }
+  window.IdeaBlocks = { normalize, indent: (r) => shift(r, false), outdent: (r) => shift(r, true), bullet, divider, toggle: makeToggle, attach, typing, textMarks, isShell };
 })();

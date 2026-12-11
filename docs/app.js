@@ -280,6 +280,8 @@
     if (b.dataset.cmd === "clear") { exec("removeFormat"); exec("hiliteColor", "transparent", true); }
     else if (b.dataset.cmd === "todo") { window.IdeaTodo.toggle(bodyEl); edited(); }
     else if (b.dataset.cmd === "ul") { window.IdeaBlocks.bullet(bodyEl); edited(); }
+    else if (b.dataset.cmd === "indent") { if (window.IdeaBlocks.indent(bodyEl)) edited(); }
+    else if (b.dataset.cmd === "outdent") { if (window.IdeaBlocks.outdent(bodyEl)) edited(); }
     else if (b.dataset.cmd === "hr") { window.IdeaBlocks.divider(bodyEl); edited(); }
     else if (b.dataset.cmd === "toggle") { window.IdeaBlocks.toggle(bodyEl); edited(); }
     else exec(b.dataset.cmd);
